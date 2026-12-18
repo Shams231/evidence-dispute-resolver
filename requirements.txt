@@ -1,0 +1,31 @@
+# Core NLP
+torch
+transformers>=4.40
+datasets
+sentence-transformers
+accelerate
+evaluate
+scikit-learn
+
+# Retrieval
+rank-bm25
+faiss-cpu
+
+# Data collection
+wikipedia-api
+requests
+beautifulsoup4
+pandas
+numpy
+tqdm
+
+# Arabic text handling
+pyarabic
+
+# Experiment tracking
+wandb
+
+# Demo
+streamlit
+pyvis
+plotly
