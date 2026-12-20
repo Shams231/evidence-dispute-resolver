@@ -13,10 +13,15 @@ from pathlib import Path
 
 from src.data.normalize_ar import normalize, normalize_arabic
 
-PER_EVENT_LANG = 6
+PER_EVENT_LANG = 7
 _NUMBER = re.compile(r"\b\d{3,4}\b|\b\d{1,3}(?:,\d{3})+\b|\b\d+(?:\.\d+)?\s*(?:million|thousand|billion|مليون|الف|مليار)")
 _YEAR = re.compile(r"\b(?:1[0-9]{3}|20[0-2][0-9]|[3-9][0-9]{2})\b")
 _SENT = re.compile(r"(?<=[.!?؟])\s+")
+_ABBR_END = re.compile(r"(?:\b(?:[A-Z]\.){1,}|\b(?:St|Mr|Mrs|Dr|Gen|Col|Lt|Capt|Sgt|Maj|Adm|Gov|Prof|vs|No|Vol|ca|approx|Jr|Sr|Ft|Mt)\.)$")
+_POP_CULTURE = re.compile(
+    r"\b(?:film|movie|series|novel|documentary|video game|album|song|tv|television)\b|"
+    + "|".join(normalize_arabic(w) for w in ["مسلسل", "فيلم", "رواية", "وثائقي", "لعبة", "أغنية", "برنامج"]),
+    re.I)
 _JUNK = re.compile(r"isbn|retrieved|pp\.|p\.\s*\d|doi:|ص\.\s*\d|استرجع", re.I)
 KEYWORDS = {
     "en": ["killed", "died", "death", "casualt", "dead", "wounded", "soldiers", "troops", "army", "men ",
@@ -28,12 +33,25 @@ KEYWORDS = {
 }
 
 
+def split_sentences(text: str):
+    """Sentence split that does not break after abbreviations such as 'U.S.' or 'St.'."""
+    parts, out = _SENT.split(text), []
+    for part in parts:
+        if out and _ABBR_END.search(out[-1]):
+            out[-1] += " " + part
+        else:
+            out.append(part)
+    return [p.strip() for p in out if p.strip()]
+
+
 def score_sentence(sentence: str, lang: str):
     """Return a score (higher = better draft claim) or None if the sentence is unusable."""
     n_words = len(sentence.split())
-    if not 10 <= n_words <= 35 or _JUNK.search(sentence):
+    if not 10 <= n_words <= 35 or _JUNK.search(sentence) or _ABBR_END.search(sentence):
         return None
     norm = normalize(sentence, lang)
+    if _POP_CULTURE.search(norm):                       # films, series, novels: not about the event itself
+        return None
     numbers = _NUMBER.findall(norm)
     if not numbers or len(numbers) > 6:
         return None
@@ -46,7 +64,7 @@ def draft_claims(corpus_rows, per_group=PER_EVENT_LANG):
     for r in corpus_rows:
         if not r["has_number"]:
             continue
-        for sent in _SENT.split(r["text"]):
+        for sent in split_sentences(r["text"]):
             sc = score_sentence(sent.strip(), r["lang"])
             if sc is not None:
                 groups[(r["event_id"], r["lang"])].append((-sc, r["chunk_id"], r["section"], sent.strip()))

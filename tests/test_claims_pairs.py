@@ -57,3 +57,16 @@ def test_build_pairs_excludes_source_assigns_and_hides_retriever():
     assert {p["assigned_to"] for p in pairs} <= {"A", "B", "both"} and any(p["assigned_to"] == "both" for p in pairs)
     assert all("retrieved_by" not in p for p in pairs) and all(m["retrieved_by"] for m in meta)
     assert any(p["passage_lang"] == "ar" for p in pairs)                        # cross-lingual candidates present
+
+
+def test_split_sentences_keeps_us_abbreviation():
+    from src.data.build_claims import split_sentences
+    text = "The battalion estimated that 200 Iraqi soldiers were killed without a single U.S. Casualty was reported. Next sentence here."
+    parts = split_sentences(text)
+    assert len(parts) == 2 and parts[0].endswith("reported.")
+
+
+def test_pop_culture_and_truncated_sentences_rejected():
+    assert score_sentence("In 1995 an Egyptian television series told the story of the commander and the long battle there.", "en") is None
+    assert score_sentence("الفرسان عام 1995 مسلسل مصري يحكي قصة حياة قطز وما دار من أحداث في معركة عين جالوت بطولة ممثلين.", "ar") is None
+    assert score_sentence("The battalion estimated that 200 to 300 Iraqi soldiers were killed in 2003 without a single U.S.", "en") is None
