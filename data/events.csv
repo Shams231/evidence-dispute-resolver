@@ -1,17 +1,17 @@
-event_id,title_en,category,expected_dispute
-E01,Battle of the Yarmuk,medieval,translation
-E02,Battle of al-Qadisiyyah,medieval,translation
-E03,Muslim conquest of Egypt,medieval,scope
-E04,Battle of Hattin,medieval,real_conflict
-E05,Battle of Ain Jalut,medieval,real_conflict
-E06,Siege of Baghdad (1258),medieval,real_conflict
-E07,Fall of Constantinople,medieval,translation
-E08,French campaign in Egypt and Syria,modern,scope
-E09,Suez Canal,modern,real_conflict
-E10,Denshawai incident,modern,real_conflict
-E11,Suez Crisis,modern,scope
-E12,Six-Day War,modern,real_conflict
-E13,Aswan High Dam,modern,temporal
-E14,Yom Kippur War,modern,scope
-E15,Egyptian revolution of 2011,modern,temporal
-E16,2003 invasion of Iraq,modern,real_conflict
+event_id,title_en,category,expected_dispute,split
+E01,Battle of the Yarmuk,medieval,translation,train
+E02,Battle of al-Qadisiyyah,medieval,translation,dev
+E03,Muslim conquest of Egypt,medieval,scope,train
+E04,Battle of Hattin,medieval,real_conflict,train
+E05,Battle of Ain Jalut,medieval,real_conflict,train
+E06,Siege of Baghdad (1258),medieval,real_conflict,test
+E07,Fall of Constantinople,medieval,translation,test
+E08,French campaign in Egypt and Syria,modern,scope,train
+E09,Suez Canal,modern,real_conflict,dev
+E10,Denshawai incident,modern,real_conflict,train
+E11,Suez Crisis,modern,scope,test
+E12,Six-Day War,modern,real_conflict,train
+E13,Aswan High Dam,modern,temporal,dev
+E14,Yom Kippur War,modern,scope,train
+E15,Egyptian revolution of 2011,modern,temporal,test
+E16,2003 invasion of Iraq,modern,real_conflict,train
