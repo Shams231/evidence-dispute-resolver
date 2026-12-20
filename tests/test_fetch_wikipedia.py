@@ -33,3 +33,13 @@ def test_main_writes_pair(tmp_path):
         fw.main(str(csv_path), str(tmp_path / "raw"))
     ar = json.loads((tmp_path / "raw" / "E04_ar.json").read_text(encoding="utf-8"))
     assert ar["text"] == "نص عربي" and ar["event_id"] == "E04"
+
+
+def test_one_failure_does_not_stop_run(tmp_path, capsys):
+    csv_path = tmp_path / "e.csv"
+    csv_path.write_text("event_id,title_en,category,expected_dispute\nE01,A,x,y\nE02,B,x,y\n", encoding="utf-8")
+    responses = [RuntimeError("boom"), fake_response("B", "en", "ب"), fake_response("ب", "عربي")]
+    with patch.object(fw, "api_get", side_effect=responses), patch.object(fw.time, "sleep"):
+        fw.main(str(csv_path), str(tmp_path / "raw"))
+    assert "[ERROR] E01" in capsys.readouterr().out
+    assert (tmp_path / "raw" / "E02_ar.json").exists()

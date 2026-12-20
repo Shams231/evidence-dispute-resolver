@@ -70,12 +70,22 @@ def main(events_csv, out_dir):
     with open(events_csv, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             eid = row["event_id"]
-            en = fetch_article("en", row["title_en"])
+            try:
+                en = fetch_article("en", row["title_en"])
+            except Exception as e:  # network error, bad JSON... don't stop the whole run
+                print(f"[ERROR] {eid} {row['title_en']}: {type(e).__name__}: {e}")
+                report.append((eid, "error", 0, 0))
+                continue
             if en is None or not en["ar_title"]:
                 print(f"[SKIP] {eid} {row['title_en']}: English page or Arabic link missing")
                 report.append((eid, "missing", 0, 0))
                 continue
-            ar = fetch_article("ar", en["ar_title"])
+            try:
+                ar = fetch_article("ar", en["ar_title"])
+            except Exception as e:
+                print(f"[ERROR] {eid} (ar '{en['ar_title']}'): {type(e).__name__}: {e}")
+                report.append((eid, "error", len(en["text"]), 0))
+                continue
             if ar is None:
                 print(f"[SKIP] {eid}: Arabic page '{en['ar_title']}' not found")
                 report.append((eid, "missing_ar", len(en["text"]), 0))
