@@ -43,3 +43,28 @@ def test_one_failure_does_not_stop_run(tmp_path, capsys):
         fw.main(str(csv_path), str(tmp_path / "raw"))
     assert "[ERROR] E01" in capsys.readouterr().out
     assert (tmp_path / "raw" / "E02_ar.json").exists()
+
+
+def test_existing_events_are_skipped(tmp_path, capsys):
+    csv_path = tmp_path / "e.csv"
+    csv_path.write_text("event_id,title_en,category,expected_dispute\nE01,A,x,y\n", encoding="utf-8")
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "E01_en.json").write_text("{}")
+    (raw / "E01_ar.json").write_text("{}")
+    with patch.object(fw, "api_get", side_effect=AssertionError("should not be called")):
+        fw.main(str(csv_path), str(raw))
+    assert "[HAVE] E01" in capsys.readouterr().out
+
+
+def test_rate_limit_waits_then_succeeds():
+    class R:
+        def __init__(self, code, headers=None):
+            self.status_code, self.headers = code, headers or {}
+        def json(self): return {"ok": 1}
+        def raise_for_status(self): raise RuntimeError("fail")
+    seq = [R(429, {"Retry-After": "3"}), R(200)]
+    sleeps = []
+    with patch.object(fw.requests, "get", side_effect=seq), patch.object(fw.time, "sleep", side_effect=sleeps.append):
+        assert fw.api_get("en", {}) == {"ok": 1}
+    assert sleeps == [10]

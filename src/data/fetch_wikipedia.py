@@ -20,14 +20,18 @@ HEADERS = {"User-Agent": "EvidenceDisputeResolver/0.1 (university NLP project; c
 API = "https://{lang}.wikipedia.org/w/api.php"
 
 
-def api_get(lang, params, retries=3):
-    """GET with a polite retry. Wikipedia asks for a descriptive User-Agent."""
+def api_get(lang, params, retries=6):
+    """GET with retry. On HTTP 429 (rate limit) wait as long as Wikipedia asks, then try again."""
     params = {**params, "format": "json", "formatversion": "2"}
     for attempt in range(retries):
         r = requests.get(API.format(lang=lang), params=params, headers=HEADERS, timeout=30)
         if r.status_code == 200:
             return r.json()
-        time.sleep(2 * (attempt + 1))
+        retry_after = r.headers.get("Retry-After", "")
+        wait = int(retry_after) if retry_after.isdigit() else 0
+        wait = max(wait, 10 * (attempt + 1))  # 10s, 20s, 30s ...
+        print(f"   (HTTP {r.status_code}, waiting {wait}s before retry {attempt + 1}/{retries - 1})")
+        time.sleep(wait)
     r.raise_for_status()
 
 
@@ -63,13 +67,17 @@ def fetch_article(lang, title):
     }
 
 
-def main(events_csv, out_dir):
+def main(events_csv, out_dir, force=False):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     report = []
     with open(events_csv, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             eid = row["event_id"]
+            if not force and (out / f"{eid}_en.json").exists() and (out / f"{eid}_ar.json").exists():
+                print(f"[HAVE] {eid} already downloaded, skipping")
+                report.append((eid, "ok", 0, 0))
+                continue
             try:
                 en = fetch_article("en", row["title_en"])
             except Exception as e:  # network error, bad JSON... don't stop the whole run
@@ -97,7 +105,7 @@ def main(events_csv, out_dir):
                 path.write_text(json.dumps(art, ensure_ascii=False, indent=2), encoding="utf-8")
             report.append((eid, "ok", len(en["text"]), len(ar["text"])))
             print(f"[OK]   {eid} en={len(en['text']):>7} chars | ar={len(ar['text']):>7} chars | ar_title={ar['title']}")
-            time.sleep(0.5)
+            time.sleep(2)
     ok = sum(1 for r in report if r[1] == "ok")
     print(f"\nDone: {ok}/{len(report)} events fetched into {out}")
 
@@ -106,5 +114,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--events", default="data/events.csv")
     p.add_argument("--out", default="data/raw")
+    p.add_argument("--force", action="store_true", help="re-download events that already exist")
     a = p.parse_args()
-    main(a.events, a.out)
+    main(a.events, a.out, a.force)
